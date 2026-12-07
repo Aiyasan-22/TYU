@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>騎士風語彙変換</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#0b0906;
+        --bg2:#14100a;
+        --panel:#1a150d;
+        --panel-line:#3a2f1c;
+        --gold:#c9a227;
+        --gold-bright:#e8cd6d;
+        --gold-dim:#8a6f24;
+        --parchment:#efe3c0;
+        --parchment2:#e4d3a4;
+        --ink:#2b2113;
+        --text:#ece1c6;
+        --muted:#a99a76;
+        --crimson:#a03a3c;
+        --crimson-bright:#c65a58;
+      }
+      *{ box-sizing:border-box; }
+      html{ -webkit-text-size-adjust:100%; }
+      body{
+        margin:0;
+        background:
+          radial-gradient(120% 60% at 50% -10%, #241b0e 0%, transparent 60%),
+          var(--bg);
+        color:var(--text);
+        font-family:"Zen Kaku Gothic New","Hiragino Kaku Gothic ProN",sans-serif;
+        line-height:1.75;
+        min-height:100vh;
+      }
+      button, textarea{ font-family:inherit; }
+      button{ min-height:44px; cursor:pointer; }
+      .wrap{ max-width:660px; margin:0 auto; padding:20px 16px 48px; }
+
+      /* ===== Header ===== */
+      header{ text-align:center; padding:14px 4px 6px; }
+      .crest{ width:64px; height:74px; margin:0 auto 6px; display:block; }
+      h1{
+        font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho",serif;
+        font-weight:800; font-size:30px; letter-spacing:.14em; margin:4px 0 2px;
+        color:var(--gold-bright);
+        text-shadow:0 0 18px rgba(201,162,39,.25);
+      }
+      .sub-en{
+        font-family:"Shippori Mincho B1",serif; font-size:11px; letter-spacing:.42em;
+        color:var(--muted); margin:0 0 8px; text-indent:.42em;
+      }
+      .lead{ font-size:13.5px; color:var(--text); margin:6px auto 0; max-width:30em; }
+      .lead b{ color:var(--gold-bright); font-weight:700; }
+      .rule{
+        display:flex; align-items:center; gap:10px; margin:18px auto 4px; max-width:420px;
+        color:var(--gold-dim); font-size:12px;
+      }
+      .rule::before,.rule::after{ content:""; flex:1; height:1px;
+        background:linear-gradient(90deg,transparent,var(--gold-dim)); }
+      .rule::after{ background:linear-gradient(90deg,var(--gold-dim),transparent); }
+
+      /* ===== Panels ===== */
+      .panel{
+        background:linear-gradient(180deg,#1d1810,var(--panel));
+        border:1px solid var(--panel-line);
+        border-radius:10px;
+        padding:16px 14px;
+        margin-top:16px;
+        box-shadow:0 8px 24px rgba(0,0,0,.45), inset 0 1px 0 rgba(232,205,109,.07);
+      }
+      .panel h2{
+        font-family:"Shippori Mincho B1",serif; font-size:16px; letter-spacing:.12em;
+        color:var(--gold-bright); margin:0 0 10px; display:flex; align-items:center; gap:8px;
+      }
+      .panel h2 .no{
+        font-size:11px; color:#0b0906; background:var(--gold);
+        border-radius:3px; padding:1px 7px; letter-spacing:.05em; font-weight:800;
+      }
+      .hint{ font-size:12px; color:var(--muted); margin:6px 0 0; }
+
+      /* ===== Mode toggle ===== */
+      .modes{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+      .mode{
+        text-align:left; border:1px solid var(--panel-line); border-radius:8px;
+        background:#120e08; color:var(--text); padding:12px 12px 10px; min-height:44px;
+        transition:border-color .15s, background .15s;
+      }
+      .mode .m-name{ font-family:"Shippori Mincho B1",serif; font-weight:700; font-size:15px; display:block; letter-spacing:.04em; }
+      .mode .m-desc{ font-size:11.5px; color:var(--muted); display:block; margin-top:3px; line-height:1.55; }
+      .mode[aria-pressed="true"]{ border-color:var(--gold); background:#241b0d;
+        box-shadow:0 0 0 1px var(--gold) inset, 0 0 14px rgba(201,162,39,.15); }
+      .mode[aria-pressed="true"] .m-name{ color:var(--gold-bright); }
+      .mode.heavy[aria-pressed="true"]{ border-color:var(--crimson-bright); box-shadow:0 0 0 1px var(--crimson-bright) inset, 0 0 14px rgba(160,58,60,.25); }
+      .mode.heavy[aria-pressed="true"] .m-name{ color:#e79a97; }
+
+      /* ===== Input ===== */
+      textarea{
+        width:100%; min-height:128px; resize:vertical;
+        background:#0f0c07; color:var(--text);
+        border:1px solid var(--panel-line); border-radius:8px;
+        padding:12px; font-size:16px; line-height:1.8;
+      }
+      textarea:focus{ outline:2px solid var(--gold-dim); outline-offset:1px; }
+      textarea::placeholder{ color:#6f6247; }
+      .row{ display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+      .row.between{ justify-content:space-between; }
+      .count{ font-size:12px; color:var(--muted); }
+      .mini-btn{
+        background:transparent; border:1px solid var(--panel-line); color:var(--muted);
+        border-radius:6px; padding:6px 12px; font-size:12.5px; min-height:36px;
+      }
+      .mini-btn:active{ border-color:var(--gold); color:var(--gold-bright); }
+      .samples{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+      .samples span{ width:100%; font-size:12px; color:var(--muted); }
+      .chip{
+        background:#120e08; border:1px solid var(--panel-line); color:var(--text);
+        border-radius:999px; padding:8px 13px; font-size:12.5px; min-height:36px; text-align:left;
+      }
+      .chip:active{ border-color:var(--gold); }
+
+      .convert-btn{
+        width:100%; margin-top:16px; border:none; border-radius:9px;
+        background:linear-gradient(180deg,var(--gold-bright),var(--gold) 55%,#a37f1c);
+        color:#241a04; font-family:"Shippori Mincho B1",serif; font-weight:800;
+        font-size:18px; letter-spacing:.22em; text-indent:.22em; padding:14px;
+        box-shadow:0 6px 18px rgba(201,162,39,.28), inset 0 1px 0 rgba(255,255,255,.45);
+      }
+      .convert-btn:active{ transform:translateY(1px); }
+
+      /* ===== Output ===== */
+      .scroll{
+        background:
+          radial-gradient(140% 100% at 50% 0%, #f4ead0 0%, var(--parchment) 55%, var(--parchment2) 100%);
+        color:var(--ink); border-radius:8px; padding:18px 16px 14px;
+        border:1px solid #b39b5e;
+        box-shadow:inset 0 0 30px rgba(120,90,30,.18);
+        min-height:120px;
+      }
+      .scroll .out{
+        font-family:"Shippori Mincho B1","Hiragino Mincho ProN",serif;
+        font-size:16.5px; line-height:2; white-space:pre-wrap; word-break:break-word; margin:0;
+      }
+      .scroll .empty{ color:#7a6742; font-family:"Zen Kaku Gothic New",sans-serif; font-size:13.5px; margin:0; }
+      .out-actions{ margin-top:12px; }
+      .copy-btn{
+        background:#241a04; color:var(--gold-bright); border:1px solid var(--gold-dim);
+        border-radius:7px; padding:10px 20px; font-size:14.5px; font-weight:700; min-height:44px;
+      }
+      .copy-btn:disabled{ opacity:.4; }
+      .meta{ font-size:12px; color:var(--muted); }
+      .toast{
+        display:none; font-size:13px; color:var(--gold-bright); font-weight:700;
+      }
+      .toast.show{ display:inline; }
+
+      /* ===== Dictionary ===== */
+      .dict{ display:grid; grid-template-columns:1fr; gap:0; margin:0; }
+      .dict div{
+        display:flex; align-items:baseline; gap:8px; padding:7px 2px;
+        border-bottom:1px dashed #33291a; font-size:13.5px;
+      }
+      .dict div:last-child{ border-bottom:none; }
+      .dict dt{ color:var(--muted); flex:0 0 auto; }
+      .dict .arrow{ color:var(--gold); flex:0 0 auto; }
+      .dict dd{ margin:0; color:var(--text); font-weight:500; }
+      .dict dd em{ font-style:normal; color:#e79a97; }
+      footer{ text-align:center; margin-top:26px; font-size:11.5px; color:#6f6247; line-height:1.9; }
+      @media (max-width:380px){
+        h1{ font-size:26px; }
+        .modes{ grid-template-columns:1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <svg class="crest" viewBox="0 0 64 76" aria-hidden="true">
+          <path d="M32 3 L58 10 V38 C58 56 47 67 32 73 C17 67 6 56 6 38 V10 Z" fill="none" stroke="#c9a227" stroke-width="2.4"/>
+          <path d="M32 9 L52 14.5 V37 C52 51.5 44 61 32 66.5 C20 61 12 51.5 12 37 V14.5 Z" fill="none" stroke="#8a6f24" stroke-width="1.2"/>
+          <line x1="32" y1="18" x2="32" y2="52" stroke="#e8cd6d" stroke-width="3"/>
+          <path d="M32 12 L35 20 H29 Z" fill="#e8cd6d"/>
+          <line x1="23" y1="30" x2="41" y2="30" stroke="#e8cd6d" stroke-width="3"/>
+          <circle cx="32" cy="57" r="3" fill="#a03a3c"/>
+        </svg>
+        <h1>騎士風語彙変換</h1>
+        <p class="sub-en">KNIGHTLY&nbsp;LEXICON</p>
+        <p class="lead">日常の言葉を、<b>中世紳士の模倣</b>――少し現代に寄せた、<b>キザな騎士</b>の言い回しへ変換する。</p>
+        <div class="rule" aria-hidden="true">✦</div>
+      </header>
+
+      <section class="panel" aria-labelledby="h-mode">
+        <h2 id="h-mode"><span class="no">一</span>変換の濃さを選ぶ</h2>
+        <div class="modes" role="group" aria-label="変換の濃さ">
+          <button type="button" class="mode light" id="modeLight" aria-pressed="true">
+            <span class="m-name">現代ナイズド（資料風）</span>
+            <span class="m-desc">読みやすい現代語が土台。ところどころに騎士の語彙と決め台詞が混ざる、資料の喋り方。</span>
+          </button>
+          <button type="button" class="mode heavy" id="modeHeavy" aria-pressed="false">
+            <span class="m-name">キザ全開（濃いめ）</span>
+            <span class="m-desc">そなた・であろう・盟約・さだめ等の古風な語彙を増量し、命令・宣言の決め台詞も強める。</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-in">
+        <h2 id="h-in"><span class="no">二</span>変換したい文章を入れる</h2>
+        <label class="hint" for="input" style="display:block;margin:0 0 8px;">ふだんの話し言葉や文章で構わない。</label>
+        <textarea id="input" placeholder="例：私に任せて。彼女を助けるから、大丈夫だよ。" maxlength="2000"></textarea>
+        <div class="row between" style="margin-top:8px;">
+          <span class="count" id="count">0 / 2000文字</span>
+          <button type="button" class="mini-btn" id="clearBtn">消す</button>
+        </div>
+        <div class="samples">
+          <span>試し文（押すと入力される）</span>
+          <button type="button" class="chip">私に任せて。彼女を助けるから、大丈夫だよ。</button>
+          <button type="button" class="chip">ありがとう、友達。明日、学校で会おう！</button>
+          <button type="button" class="chip">お願い、彼女を守って。絶対に戦って勝とう。</button>
+          <button type="button" class="chip">初めまして！今日から君の友達になろう。</button>
+        </div>
+      </section>
+
+      <button type="button" class="convert-btn" id="convertBtn">⚔ 変換する</button>
+
+      <section class="panel" aria-labelledby="h-out">
+        <h2 id="h-out"><span class="no">三</span>変換結果</h2>
+        <div class="scroll">
+          <p class="out" id="output" hidden></p>
+          <p class="empty" id="outputEmpty">――ここに、騎士の言い回しに改められた文章が現れる。</p>
+        </div>
+        <div class="row between out-actions">
+          <button type="button" class="copy-btn" id="copyBtn" disabled>結果をコピーする</button>
+          <span class="meta" id="meta"></span>
+          <span class="toast" id="toast" role="status">コピーしたぞ</span>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-dict">
+        <h2 id="h-dict"><span class="no">四</span>変換辞書の例</h2>
+        <dl class="dict">
+          <div><dt>私・僕・俺</dt><span class="arrow">→</span><dd>ボク</dd></div>
+          <div><dt>あなた・君</dt><span class="arrow">→</span><dd>キミ（濃いめでは「そなた」）</dd></div>
+          <div><dt>女の子・女性</dt><span class="arrow">→</span><dd>レディ</dd></div>
+          <div><dt>友達</dt><span class="arrow">→</span><dd>友人（濃いめでは「盟友」）</dd></div>
+          <div><dt>ありがとう</dt><span class="arrow">→</span><dd>感謝するよ（濃いめでは「かたじけない、拝謝しよう」）</dd></div>
+          <div><dt>任せて</dt><span class="arrow">→</span><dd>任せたまえ</dd></div>
+          <div><dt>助ける／守る</dt><span class="arrow">→</span><dd>救う・助太刀する／護る</dd></div>
+          <div><dt>戦う</dt><span class="arrow">→</span><dd>剣を取る</dd></div>
+          <div><dt>すごい／大丈夫</dt><span class="arrow">→</span><dd>見事だ／案ずるな</dd></div>
+          <div><dt>行く／約束</dt><span class="arrow">→</span><dd>赴く／盟約</dd></div>
+          <div><dt>〜してください・〜してね</dt><span class="arrow">→</span><dd>〜したまえ</dd></div>
+          <div><dt>〜しよう</dt><span class="arrow">→</span><dd>〜しようじゃないか</dd></div>
+          <div><dt>運命 <em>（濃いめ）</em></dt><span class="arrow">→</span><dd>さだめ</dd></div>
+          <div><dt>困難・課題 <em>（濃いめ）</em></dt><span class="arrow">→</span><dd>試練</dd></div>
+        </dl>
+        <p class="hint">辞書は長い言葉から優先して置き換える。元の文の意味が通る範囲で変換するので、崩れすぎることはないはずだ。</p>
+      </section>
+
+      <footer>
+        変換はこの端末の中だけで行われる。<br />地獄の淵へ投げ込むべきは「絶望」だけで、文章そのものではない。
+      </footer>
+    </div>
+
+    <script>
+      "use strict";
+
+      /* ================= 辞書 ================= */
+      /* 共通（現代ナイズド／資料風の土台）: [元の言葉, 変換後] */
+      var COMMON = [
+        /* 挨拶 */
+        ["こんにちは", "やぁ"],
+        ["おはようございます", "やぁ"],
+        ["おはよう", "やぁ"],
+        ["久しぶり", "久しいな"],
+        ["さようなら", "では、また会おう"],
+        ["バイバイ", "さらばだ"],
+        /* 感謝・謝罪 */
+        ["ありがとうございます", "感謝するよ"],
+        ["ありがとう", "感謝するよ"],
+        ["すみません", "申し訳ない、許したまえ"],
+        ["ごめんなさい", "申し訳ない、許したまえ"],
+        ["ごめんね", "許したまえ"],
+        ["ごめん", "許したまえ"],
+        /* 依頼 */
+        ["お願いします", "頼みを聞いてくれたまえ"],
+        ["お願い", "頼み"],
+        ["任せてください", "このボクに任せたまえ"],
+        ["任せて", "任せたまえ"],
+        ["任せる", "任せたまえ"],
+        ["助けてください", "救ってくれたまえ"],
+        ["助けてほしい", "救ってくれたまえ"],
+        ["助けて", "救ってくれたまえ"],
+        ["守ってください", "護ってくれたまえ"],
+        ["守ってほしい", "護ってくれたまえ"],
+        ["守って", "護って"],
+        ["手伝って", "助太刀して"],
+        /* 一人称・二人称 */
+        ["私たち", "ボクたち"],
+        ["僕たち", "ボクたち"],
+        ["私", "ボク"],
+        ["僕", "ボク"],
+        ["俺", "ボク"],
+        ["わたし", "ボク"],
+        ["あたし", "ボク"],
+        ["ぼく", "ボク"],
+        ["あなたたち", "キミたち"],
+        ["あなた", "キミ"],
+        ["君", "キミ"],
+        ["お前", "キミ"],
+        ["あんた", "キミ"],
+        ["きみ", "キミ"],
+        /* 女性 */
+        ["女の子たち", "レディたち"],
+        ["女の子", "レディ"],
+        ["女子生徒", "レディ"],
+        ["女子", "レディ"],
+        ["女性", "レディ"],
+        ["彼女", "レディ"],
+        /* 友人 */
+        ["友達", "友人"],
+        ["友だち", "友人"],
+        ["ともだち", "友人"],
+        /* 動詞 */
+        ["助けます", "救おう"],
+        ["助ける", "救う"],
+        ["助けた", "救った"],
+        ["守ります", "護ろう"],
+        ["守る", "護る"],
+        ["守った", "護った"],
+        ["手伝います", "助太刀しよう"],
+        ["手伝う", "助太刀する"],
+        ["戦います", "剣を取ろう"],
+        ["戦おう", "剣を取ろう"],
+        ["戦う", "剣を取る"],
+        ["戦って", "剣を取って"],
+        ["戦った", "剣を取った"],
+        ["勝とう", "打ち勝とう"],
+        ["勝つ", "打ち勝つ"],
+        ["勝って", "打ち勝って"],
+        ["行きます", "赴こう"],
+        ["行く", "赴く"],
+        ["行った", "赴いた"],
+        ["行って", "赴いて"],
+        ["約束します", "盟約を交わそう"],
+        ["約束する", "盟約を交わす"],
+        ["約束", "盟約"],
+        ["頑張ります", "奮闘しよう"],
+        ["頑張ろう", "奮闘しよう"],
+        ["頑張って", "奮闘したまえ"],
+        ["頑張る", "奮闘する"],
+        /* 形容・副詞・その他 */
+        ["大丈夫だ", "案ずるな"],
+        ["大丈夫", "案ずるな"],
+        ["すごい", "見事だ"],
+        ["すげえ", "見事だ"],
+        ["すごく", "実に"],
+        ["とても", "実に"],
+        ["本当に", "真に"],
+        ["ほんとに", "真に"],
+        ["本当", "真実"],
+        ["嬉しい", "喜ばしい"],
+        ["楽しい", "心躍る"],
+        ["悲しい", "胸が痛む"],
+        ["難しい", "困難だ"],
+        ["簡単", "たやすい"],
+        ["美味しい", "美味だ"],
+        ["おいしい", "美味だ"],
+        ["やばい", "由々しき事態だ"],
+        ["ヤバい", "由々しき事態だ"],
+        ["大変だ", "一大事だ"],
+        ["絶対に", "必ずや"],
+        ["絶対", "必ずや"],
+        ["元気", "健やか"],
+        ["みんな", "皆"],
+        ["問題", "難題"],
+        ["ピンチ", "危機"],
+        ["チャンス", "好機"],
+        ["プレゼント", "贈り物"],
+        ["パーティー", "宴"],
+        ["テスト", "試練"],
+        ["学校", "学び舎"]
+      ];
+
+      /* 濃いめ（キザ全開）の上書き・追加 */
+      var HEAVY = [
+        ["ありがとうございます", "かたじけない、拝謝しよう"],
+        ["ありがとう", "かたじけない、拝謝しよう"],
+        ["すみません", "かたじけない"],
+        ["ごめんなさい", "かたじけない、許したまえ"],
+        ["お願いします", "頼む、聞き入れてくれたまえ"],
+        ["お願い", "懇願"],
+        ["あなたたち", "そなたたち"],
+        ["あなた", "そなた"],
+        ["君", "そなた"],
+        ["お前", "そなた"],
+        ["あんた", "そなた"],
+        ["きみ", "そなた"],
+        ["キミ", "そなた"],
+        ["友達", "盟友"],
+        ["友だち", "盟友"],
+        ["ともだち", "盟友"],
+        ["友人", "盟友"],
+        ["助けます", "救済しよう"],
+        ["助ける", "救済する"],
+        ["守ります", "護り抜こう"],
+        ["守る", "護り抜く"],
+        ["戦います", "剣を取り戦おう"],
+        ["戦う", "剣を取り戦う"],
+        ["大丈夫だ", "案ずることはない"],
+        ["大丈夫", "案ずることはない"],
+        ["すごい", "実に見事だ"],
+        ["運命", "さだめ"],
+        ["宿命", "さだめ"],
+        ["困難だ", "試練である"],
+        ["困難", "試練"],
+        ["課題", "試練"],
+        ["問題", "試練"],
+        ["ピンチ", "試練"],
+        ["敵", "仇敵"],
+        ["学校", "学院"],
+        ["学び舎", "学院"],
+        ["先生", "師"],
+        ["先輩", "先達"],
+        ["ご飯", "糧"],
+        ["ごはん", "糧"],
+        ["食事", "糧"],
+        ["お金", "金貨"],
+        ["スマホ", "通信の魔導具"],
+        ["携帯電話", "通信の魔導具"],
+        ["携帯", "通信の魔導具"],
+        ["電車", "鉄の列車"],
+        ["車", "鉄の馬車"],
+        ["家", "城館"],
+        ["部屋", "居室"],
+        ["会社", "騎士団"],
+        ["仕事", "務め"],
+        ["宿題", "課せられた試練"]
+      ];
+
+      function buildDict(mode) {
+        var map = new Map();
+        COMMON.forEach(function (p) { map.set(p[0], p[1]); });
+        if (mode === "heavy") {
+          HEAVY.forEach(function (p) { map.set(p[0], p[1]); });
+        }
+        var entries = Array.from(map.entries());
+        /* 長い語から優先して置換する */
+        entries.sort(function (a, b) { return b[0].length - a[0].length; });
+        return entries;
+      }
+
+      /* ================= 語尾ルール ================= */
+      var P = "(?=[。！？!?\\n]|$)"; /* 文末・句読点の直前 */
+
+      function applyEndings(text, mode) {
+        var t = text;
+
+        /* 依頼形 → 〜たまえ */
+        t = t.replace(/でください/g, "でたまえ");
+        t = t.replace(/て下さい/g, "たまえ");
+        t = t.replace(/てください/g, "たまえ");
+        t = t.replace(/下さい/g, "くれたまえ");
+        t = t.replace(/ください/g, "くれたまえ");
+        t = t.replace(new RegExp("でね" + P, "g"), "でたまえ");
+        t = t.replace(new RegExp("てね" + P, "g"), "たまえ");
+        t = t.replace(new RegExp("してね" + P, "g"), "したまえ");
+
+        /* 意志形 → 〜じゃないか（行こう／会おう／しよう 等、文末の「〜う」） */
+        t = t.replace(new RegExp("ましょう" + P, "g"), "ようじゃないか");
+        t = t.replace(new RegExp("([おこごそぞとどのほぼぽもよろ])う" + P, "g"), "$1うじゃないか");
+
+        /* 〜だよ / 〜よ → 〜だとも / 〜とも */
+        t = t.replace(new RegExp("だよ" + P, "g"), "だとも");
+        t = t.replace(new RegExp("([うくぐすつぬぶむる])よ" + P, "g"), "$1とも");
+        t = t.replace(new RegExp("いよ" + P, "g"), "いとも");
+
+        if (mode === "heavy") {
+          /* 古風に寄せる */
+          t = t.replace(/だろう/g, "であろう");
+          t = t.replace(/じゃない/g, "ではない");
+          t = t.replace(new RegExp("(^|[^い])です" + P, "g"), "$1である");
+          t = t.replace(new RegExp("だ" + P, "g"), "であろう");
+          t = t.replace(new RegExp("ない" + P, "g"), "ぬ");
+          /* 決め台詞らしく、命令形の文末は「！」で締める */
+          t = t.replace(/たまえ。/g, "たまえ！");
+          t = t.replace(/であろう。/g, "であろう！");
+        } else {
+          /* 丁寧を少しだけ崩して素の口調へ */
+          t = t.replace(new RegExp("(^|[^い])です" + P, "g"), "$1だ");
+          t = t.replace(new RegExp("ですね" + P, "g"), "だね");
+        }
+        return t;
+      }
+
+      /* 掃除：置換で生じた重なりを整える */
+      function cleanup(t) {
+        return t
+          .replace(/、、+/g, "、")
+          .replace(/。。+/g, "。")
+          .replace(/だともとも/g, "だとも")
+          .replace(/ようじゃないかじゃないか/g, "ようじゃないか")
+          .replace(/[ \t]+/g, " ");
+      }
+
+      function convert(text, mode) {
+        var dict = buildDict(mode);
+        var count = 0;
+        var t = text;
+        dict.forEach(function (pair) {
+          var from = pair[0], to = pair[1];
+          if (t.indexOf(from) === -1) return;
+          var parts = t.split(from);
+          count += parts.length - 1;
+          t = parts.join(to);
+        });
+        t = applyEndings(t, mode);
+        t = cleanup(t);
+        return { text: t, count: count };
+      }
+
+      /* ================= UI ================= */
+      var mode = "light";
+      var input = document.getElementById("input");
+      var output = document.getElementById("output");
+      var outputEmpty = document.getElementById("outputEmpty");
+      var countEl = document.getElementById("count");
+      var meta = document.getElementById("meta");
+      var copyBtn = document.getElementById("copyBtn");
+      var toast = document.getElementById("toast");
+      var modeLight = document.getElementById("modeLight");
+      var modeHeavy = document.getElementById("modeHeavy");
+
+      function setMode(m) {
+        mode = m;
+        modeLight.setAttribute("aria-pressed", m === "light" ? "true" : "false");
+        modeHeavy.setAttribute("aria-pressed", m === "heavy" ? "true" : "false");
+      }
+      modeLight.addEventListener("click", function () { setMode("light"); });
+      modeHeavy.addEventListener("click", function () { setMode("heavy"); });
+
+      input.addEventListener("input", function () {
+        countEl.textContent = input.value.length + " / 2000文字";
+      });
+
+      document.getElementById("clearBtn").addEventListener("click", function () {
+        input.value = "";
+        countEl.textContent = "0 / 2000文字";
+        input.focus();
+      });
+
+      Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (chip) {
+        chip.addEventListener("click", function () {
+          input.value = chip.textContent.trim();
+          countEl.textContent = input.value.length + " / 2000文字";
+          input.focus();
+        });
+      });
+
+      document.getElementById("convertBtn").addEventListener("click", function () {
+        var raw = input.value.trim();
+        toast.classList.remove("show");
+        if (!raw) {
+          output.hidden = true;
+          outputEmpty.hidden = false;
+          outputEmpty.textContent = "――まず文章を入れたまえ。話はそれからだ。";
+          copyBtn.disabled = true;
+          meta.textContent = "";
+          return;
+        }
+        var res = convert(raw, mode);
+        output.textContent = res.text;
+        output.hidden = false;
+        outputEmpty.hidden = true;
+        copyBtn.disabled = false;
+        meta.textContent = "変換した言葉：" + res.count + "語 ／ " +
+          (mode === "heavy" ? "キザ全開（濃いめ）" : "現代ナイズド（資料風）");
+        output.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+
+      copyBtn.addEventListener("click", function () {
+        var txt = output.textContent;
+        function done() {
+          toast.classList.add("show");
+          setTimeout(function () { toast.classList.remove("show"); }, 2200);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done, function () { fallback(); });
+        } else { fallback(); }
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = txt;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); done(); } catch (e) { /* 手動コピーを促す */ 
+            toast.textContent = "長押しでコピーしてくれたまえ";
+            toast.classList.add("show");
+          }
+          document.body.removeChild(ta);
+        }
+      });
+    </script>
+  </body>
+</html>
