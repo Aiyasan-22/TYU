@@ -455,46 +455,102 @@
       }
 
       /* ================= 語尾ルール ================= */
+      /* 語尾の重ねがけを防ぐため、変換は「文ごと」に分けて行う。
+         ・フェーズA：文の途中でも安全な置換（依頼形→たまえ等）。語尾は足さない。
+         ・フェーズB：文末の変換。ガードに触れた文は一切触らず、
+           そうでない文も優先順位の高いルールを1つだけ適用して終わる。 */
       var P = "(?=[。！？!?\\n]|$)"; /* 文末・句読点の直前 */
 
-      function applyEndings(text, mode) {
-        var t = text;
+      /* 文を句読点ごとに区切る（区切り文字は前の文に付ける） */
+      function splitChunks(text) {
+        var chunks = [];
+        var cur = "";
+        for (var i = 0; i < text.length; i++) {
+          var c = text[i];
+          cur += c;
+          if ("。！？!?\n".indexOf(c) !== -1) { chunks.push(cur); cur = ""; }
+        }
+        if (cur) chunks.push(cur);
+        /* 区切り文字だけの断片は前の文にくっつける */
+        var merged = [];
+        chunks.forEach(function (ch) {
+          if (merged.length && /^[。！？!?\n]+$/.test(ch)) {
+            merged[merged.length - 1] += ch;
+          } else { merged.push(ch); }
+        });
+        return merged;
+      }
 
-        /* 依頼形 → 〜たまえ */
+      /* フェーズA：依頼形→たまえ、濃いめの語彙寄せ。文末そのものは作り替えない */
+      function applyPhaseA(text, mode) {
+        var t = text;
         t = t.replace(/でください/g, "でたまえ");
         t = t.replace(/て下さい/g, "たまえ");
         t = t.replace(/てください/g, "たまえ");
         t = t.replace(/下さい/g, "くれたまえ");
         t = t.replace(/ください/g, "くれたまえ");
+        t = t.replace(new RegExp("してね" + P, "g"), "したまえ");
         t = t.replace(new RegExp("でね" + P, "g"), "でたまえ");
         t = t.replace(new RegExp("てね" + P, "g"), "たまえ");
-        t = t.replace(new RegExp("してね" + P, "g"), "したまえ");
-
-        /* 意志形 → 〜じゃないか（行こう／会おう／しよう 等、文末の「〜う」） */
-        t = t.replace(new RegExp("ましょう" + P, "g"), "ようじゃないか");
-        t = t.replace(new RegExp("([おこごそぞとどのほぼぽもよろ])う" + P, "g"), "$1うじゃないか");
-
-        /* 〜だよ / 〜よ → 〜だとも / 〜とも */
-        t = t.replace(new RegExp("だよ" + P, "g"), "だとも");
-        t = t.replace(new RegExp("([うくぐすつぬぶむる])よ" + P, "g"), "$1とも");
-        t = t.replace(new RegExp("いよ" + P, "g"), "いとも");
-
+        /* 辞書で「〜たまえ」になった直後の「くれたまえ」は重ねない */
+        t = t.replace(/たまえくれたまえ/g, "たまえ");
         if (mode === "heavy") {
-          /* 古風に寄せる */
-          t = t.replace(/だろう/g, "であろう");
-          t = t.replace(/じゃない/g, "ではない");
-          t = t.replace(new RegExp("(^|[^い])です" + P, "g"), "$1である");
-          t = t.replace(new RegExp("だ" + P, "g"), "であろう");
-          t = t.replace(new RegExp("ない" + P, "g"), "ぬ");
-          /* 決め台詞らしく、命令形の文末は「！」で締める */
-          t = t.replace(/たまえ。/g, "たまえ！");
-          t = t.replace(/であろう。/g, "であろう！");
-        } else {
-          /* 丁寧を少しだけ崩して素の口調へ */
-          t = t.replace(new RegExp("(^|[^い])です" + P, "g"), "$1だ");
-          t = t.replace(new RegExp("ですね" + P, "g"), "だね");
+          /* だろう→であろう は文末以外だけ。文末の「だろう」はガード対象なので触らない */
+          t = t.replace(/だろう(?![。！？!?\n]|$)/g, "であろう");
+          /* じゃない→ではない も文の途中だけ。文末と「じゃないか」は触らない
+             （文末はフェーズBで1回だけ付け替える） */
+          t = t.replace(/じゃない(?![。！？!?\n]|$|か)/g, "ではない");
         }
         return t;
+      }
+
+      /* すでに形の決まった文末：ここで終わる文には語尾変換を一切しない
+         （だろう／であろう／じゃないか／ではないか 等、および変換済みの文末） */
+      var GUARD_TAIL = /(だろう|であろう|じゃないか|ではないか|のではないか|ではない|たまえ|だとも|である)$/;
+
+      /* フェーズB：文末変換。当たったルール1つで即終了し、変換後の文末には再適用しない */
+      function applyTail(body, mode, opts) {
+        if (!body) return body;
+        if (opts.question) return body;           /* 疑問文は語彙置換のみ、疑問の形を保つ */
+        if (GUARD_TAIL.test(body)) return body;   /* 確定済み・変換済みの文末 */
+        if (/か$/.test(body)) return body;        /* 〜か で終わる文も触らない */
+
+        /* ましょう → 〜うじゃないか（語幹の段を合わせる） */
+        var mm = body.match(/^([\s\S]*?)([きぎしじちぢにひびぴみり])ましょう$/);
+        if (mm) {
+          var stemMap = { "き": "こ", "ぎ": "ご", "し": "しよ", "じ": "じよ", "ち": "と", "ぢ": "ど", "に": "の", "ひ": "ほ", "び": "ぼ", "ぴ": "ぽ", "み": "も", "り": "ろ" };
+          return mm[1] + stemMap[mm[2]] + "うじゃないか";
+        }
+        /* 意志形 → 〜じゃないか。ただし元の文が丁寧形（〜ます／〜です等）の場合、
+           思う等の非意志形、そして辞書が作った意志形（赴こう・救おう等）には
+           付けない（意味が壊れる／二重変換になるため） */
+        if (!opts.origPolite &&
+            /[おこごそぞとどのほぼぽもよろ]う$/.test(body) &&
+            !/思う$/.test(body) && !/(^|[、\s])もう$/.test(body) &&
+            !/(救おう|護ろう|取ろう|赴こう|交わそう|戦おう|奮闘しよう|助太刀しよう|救済しよう|護り抜こう)$/.test(body)) {
+          return body + "じゃないか";
+        }
+        /* 〜だよ / 〜よ → 〜だとも / 〜とも（するよ・いるよは崩れるので除く） */
+        if (mode !== "heavy" && /ですね$/.test(body)) return body.replace(/ですね$/, "だね");
+        if (/だよ$/.test(body)) return body.replace(/だよ$/, "だとも");
+        if (/[うくぐすつぬぶむる]よ$/.test(body) && !/(する|いる)よ$/.test(body)) {
+          return body.replace(/よ$/, "とも");
+        }
+        if (/いよ$/.test(body)) return body.replace(/いよ$/, "いとも");
+        /* 丁寧形の文末は付け替えのみ（断定・命令の語尾は足さない） */
+        if (/(^|[^い])です$/.test(body)) {
+          return body.replace(/(^|[^い])です$/, mode === "heavy" ? "$1である" : "$1だ");
+        }
+        if (mode === "heavy") {
+          if (/だ$/.test(body)) return body.replace(/だ$/, "であろう");
+          /* 文末の じゃない→ではない はここで1回だけ（この後ろの ない→ぬ は再適用しない） */
+          if (/じゃない$/.test(body)) return body.replace(/じゃない$/, "ではない");
+          /* ない→ぬ は、たくない／がない等の崩れる形には付けない */
+          if (/ない$/.test(body) && !/[たくはなくいがも]ない$/.test(body)) {
+            return body.replace(/ない$/, "ぬ");
+          }
+        }
+        return body;
       }
 
       /* 掃除：置換で生じた重なりを整える */
@@ -507,20 +563,56 @@
           .replace(/[ \t]+/g, " ");
       }
 
+      function applyDict(body, dict) {
+        var count = 0;
+        var t = body;
+        dict.forEach(function (pair, i) {
+          var from = pair[0], to = pair[1];
+          if (from === to) return;
+          /* 変換後の語が既に文中にあれば退避してから置換する。
+             「勝つ→打ち勝つ」のように変換語の中に元の語を含む場合でも、
+             再変換で「打ち打ち勝つ」のような二重変換にならないようにするため */
+          var ph = "\uE000" + i + "\uE001";
+          var had = t.indexOf(to) !== -1;
+          if (had) t = t.split(to).join(ph);
+          if (t.indexOf(from) !== -1) {
+            var parts = t.split(from);
+            count += parts.length - 1;
+            t = parts.join(to);
+          }
+          if (had) t = t.split(ph).join(to);
+        });
+        return { text: t, count: count };
+      }
+
+      /* 1文分の変換：辞書 → フェーズA → フェーズB（文末1回だけ） */
+      function convertChunk(chunk, mode, dict) {
+        var m = chunk.match(/^([\s\S]*?)([。！？!?\n]*)$/);
+        var body = m[1], punct = m[2];
+        if (!body) return { text: chunk, count: 0 };
+        var origBody = body; /* ガード判定は「変換前の文」で行う */
+        var d = applyDict(body, dict);
+        var s = applyPhaseA(d.text + punct, mode);
+        var m2 = s.match(/^([\s\S]*?)([。！？!?\n]*)$/);
+        var b2 = m2[1], p2 = m2[2];
+        var question = /[？?]/.test(p2) || /か$/.test(origBody) || /か$/.test(b2);
+        var origPolite = /(ます|です|ました|でした)$/.test(origBody.replace(/か$/, ""));
+        b2 = applyTail(b2, mode, { question: question, origPolite: origPolite });
+        /* 濃いめ：命令・宣言の文末は「！」で締める（元の仕上げ） */
+        if (mode === "heavy" && /(たまえ|であろう)$/.test(b2) && p2 === "。") p2 = "！";
+        return { text: b2 + p2, count: d.count };
+      }
+
       function convert(text, mode) {
         var dict = buildDict(mode);
         var count = 0;
-        var t = text;
-        dict.forEach(function (pair) {
-          var from = pair[0], to = pair[1];
-          if (t.indexOf(from) === -1) return;
-          var parts = t.split(from);
-          count += parts.length - 1;
-          t = parts.join(to);
+        var out = "";
+        splitChunks(text).forEach(function (chunk) {
+          var r = convertChunk(chunk, mode, dict);
+          out += r.text;
+          count += r.count;
         });
-        t = applyEndings(t, mode);
-        t = cleanup(t);
-        return { text: t, count: count };
+        return { text: cleanup(out), count: count };
       }
 
       /* ================= UI ================= */
